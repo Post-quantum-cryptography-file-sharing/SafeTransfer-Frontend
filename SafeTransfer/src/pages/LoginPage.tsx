@@ -1,36 +1,18 @@
 import {Link} from 'react-router-dom';
 import {useForm} from 'react-hook-form';
-import {zodResolver} from '@hookform/resolvers/zod';
-import {z} from 'zod';
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
 import {Button} from '@/components/ui/button';
 import {useLogin} from '@/hooks/mutations/useLogin';
-import { Lock } from 'lucide-react';
+import type {LoginRequest} from '@/types/auth.types';
 
-const loginSchema = z.object({
-    email: z.string().min(1, 'Email is required').email('Invalid email address'),
-    password: z
-        .string()
-        .min(6, { message: "Password must be at least 6 characters long" })
-        .regex(/[A-Z]/, { message: "Password must contain at least one uppercase letter" })
-        .regex(/[0-9]/, { message: "Password must contain at least one number" })
-        .regex(/[^A-Za-z0-9]/, { message: "Password must contain at least one special character" })
-});
-
-type LoginFormData = z.infer<typeof loginSchema>;
+type LoginFormData = LoginRequest;
 
 export function LoginPage() {
     const login = useLogin();
 
-    const {
-        register,
-        handleSubmit,
-        formState: {errors},
-    } = useForm<LoginFormData>({
-        resolver: zodResolver(loginSchema),
-    });
+    const {register, handleSubmit} = useForm<LoginFormData>();
 
     const onSubmit = (data: LoginFormData) => {
         login.mutate(data);
@@ -64,9 +46,6 @@ export function LoginPage() {
                                 placeholder="you@example.com"
                                 {...register('email')}
                             />
-                            {errors.email && (
-                                <p className="text-sm text-destructive">{errors.email.message}</p>
-                            )}
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="password">Password</Label>
@@ -77,9 +56,6 @@ export function LoginPage() {
                                 placeholder="••••••••"
                                 {...register('password')}
                             />
-                            {errors.password && (
-                                <p className="text-sm text-destructive">{errors.password.message}</p>
-                            )}
                         </div>
                         {login.isError && (
                             <div className="text-sm text-destructive text-center">
@@ -101,10 +77,6 @@ export function LoginPage() {
                     </CardContent>
                 </form>
             </Card>
-            <div className="flex items-center justify-center gap-2 text-muted-foreground text-sm mt-6 text-center">
-                <Lock className="size-4 shrink-0" />
-                <span>Your password also unlocks your post-quantum key.</span>
-            </div>
         </div>
     );
 }

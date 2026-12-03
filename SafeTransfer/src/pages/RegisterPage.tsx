@@ -148,9 +148,6 @@ export function RegisterPage() {
                     </CardContent>
                 </form>
                 </Card>
-                <div className="flex items-center justify-center gap-2 text-muted-foreground text-sm mt-6 text-center">
-                    <span>A password reset can't recover files previously shared, keep it safe.</span>
-                </div>
         </div>
     );
 }
