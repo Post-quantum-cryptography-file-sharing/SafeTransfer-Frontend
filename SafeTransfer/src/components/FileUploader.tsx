@@ -1,7 +1,7 @@
-import {useCallback, useState, useEffect} from "react";
+import {useCallback, useState} from "react";
 import {useDropzone} from "react-dropzone";
 import {useQueryClient} from "@tanstack/react-query";
-import {UploadCloud, X, Check} from "lucide-react";
+import {UploadCloud, X} from "lucide-react";
 import {
     Attachment, AttachmentAction, AttachmentActions,
     AttachmentContent,
@@ -20,39 +20,53 @@ import {queryKeys} from "@/hooks/queryKeys.ts";
 import {getExpirationDate, formatExpirationDate, getExpirationISO} from "@/lib/expiration.ts";
 import {RecipientSelector, type Recipient} from "@/components/RecipientSelector.tsx";
 import {cn} from "cn";
+import {isAxiosError} from "axios";
+import {UploadTracker, type UploadPhase} from "@/components/UploadTracker.tsx";
+import {EncryptionSchemeSelector} from "@/components/EncryptionSchemeSelector.tsx";
 
 interface FileUploaderProps {
     onSuccess?: () => void;
 }
 
-type UploadState = "idle" | "uploading" | "success" | "error";
+// "error" is a problem with the form (shown inline); "failed" is a failed upload (shown in the tracker).
+type UploadState = "idle" | "uploading" | "success" | "error" | "failed";
+
+// Matches MaxUploadBytes on the API's upload endpoint (whole request, all files together).
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
 export function FileUploader({onSuccess}: FileUploaderProps) {
     const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
     const [title, setTitle] = useState("");
     const [expirationDays, setExpirationDays] = useState("7");
     const [recipients, setRecipients] = useState<Recipient[]>([]);
+    const [optimized, setOptimized] = useState(true);
     const [uploadState, setUploadState] = useState<UploadState>("idle");
     const [uploadProgress, setUploadProgress] = useState(0);
+    const [encryptStartedAt, setEncryptStartedAt] = useState<number | null>(null);
+    const [encryptFinishedAt, setEncryptFinishedAt] = useState<number | null>(null);
+    const [errorMessage, setErrorMessage] = useState("Upload failed. Please try again.");
     const queryClient = useQueryClient();
 
-    useEffect(() => {
-        if (uploadState === "success") {
-            const timer = setTimeout(() => {
-                setSelectedFiles([]);
-                setTitle("");
-                setExpirationDays("7");
-                setRecipients([]);
-                setUploadState("idle");
-                setUploadProgress(0);
-                onSuccess?.();
-            }, 1500);
-            return () => clearTimeout(timer);
-        }
-    }, [uploadState, onSuccess]);
+    const resetTracker = () => {
+        setUploadProgress(0);
+        setEncryptStartedAt(null);
+        setEncryptFinishedAt(null);
+    };
+
+    const finish = () => {
+        setSelectedFiles([]);
+        setTitle("");
+        setExpirationDays("7");
+        setRecipients([]);
+        setOptimized(true);
+        setUploadState("idle");
+        resetTracker();
+        onSuccess?.();
+    };
 
     const onDrop = useCallback((acceptedFiles: File[]) => {
         setSelectedFiles((prev) => [...prev, ...acceptedFiles]);
+        if (acceptedFiles.length > 0) setUploadState((state) => (state === "error" ? "idle" : state));
     }, []);
 
     const {getRootProps, getInputProps, isDragActive} = useDropzone({
@@ -77,6 +91,14 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
             "image/bmp": [".bmp"],
             "image/x-icon": [".ico"],
         },
+        maxSize: MAX_UPLOAD_BYTES,
+        onDropRejected: (rejections) => {
+            const tooLarge = rejections.some((r) => r.errors.some((e) => e.code === "file-too-large"));
+            setErrorMessage(tooLarge
+                ? "Some files are larger than 25 MB and were not added."
+                : "Some files have an unsupported type and were not added.");
+            setUploadState("error");
+        },
         multiple: true,
     });
 
@@ -91,7 +113,7 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
         const recipientEmails = recipients.filter((r) => r.isTemporary).map((r) => r.email);
 
         setUploadState("uploading");
-        setUploadProgress(0);
+        resetTracker();
 
         try {
             await fileApi.uploadFiles({
@@ -101,21 +123,56 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                     expiresAt: getExpirationISO(parseInt(expirationDays)),
                     recipientIds,
                     recipientEmails,
+                    optimized,
                 },
-                onProgress: setUploadProgress,
+                onProgress: (progress) => {
+                    setUploadProgress(progress);
+                    // Once every byte is sent, the server is encrypting one copy per reader.
+                    if (progress >= 100) setEncryptStartedAt((start) => start ?? Date.now());
+                },
             });
-            await queryClient.invalidateQueries({queryKey: queryKeys.myBatches});
+            setEncryptStartedAt((start) => start ?? Date.now());
+            setEncryptFinishedAt(Date.now());
             setUploadState("success");
-        } catch {
-            setUploadState("error");
-            setUploadProgress(0);
+            await queryClient.invalidateQueries({queryKey: queryKeys.myBatches});
+        } catch (error) {
+            setErrorMessage(isAxiosError(error) && error.response?.status === 413
+                ? "Files are too large. The limit is 25 MB in total."
+                : "Upload failed. Please try again.");
+            setEncryptFinishedAt(Date.now());
+            setUploadState("failed");
         }
     };
 
     const expirationDate = getExpirationDate(parseInt(expirationDays));
     const isUploading = uploadState === "uploading";
-    const isSuccess = uploadState === "success";
     const isError = uploadState === "error";
+    const totalBytes = selectedFiles.reduce((sum, f) => sum + f.size, 0);
+    const isOverLimit = totalBytes > MAX_UPLOAD_BYTES;
+
+    if (uploadState === "uploading" || uploadState === "success" || uploadState === "failed") {
+        const phase: UploadPhase =
+            uploadState === "success" ? "done"
+                : uploadState === "failed" ? "failed"
+                    : encryptStartedAt === null ? "sending" : "encrypting";
+        return (
+            <UploadTracker
+                phase={phase}
+                progress={uploadProgress}
+                files={selectedFiles}
+                recipientCount={recipients.length}
+                optimized={optimized}
+                encryptStartedAt={encryptStartedAt}
+                encryptFinishedAt={encryptFinishedAt}
+                errorMessage={errorMessage}
+                onBack={() => {
+                    setUploadState("idle");
+                    resetTracker();
+                }}
+                onClose={finish}
+            />
+        );
+    }
 
     return (
         <div className="space-y-4">
@@ -131,7 +188,7 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                         {isDragActive ? "Drop documents here..." : "Drop files here, or click to browse"}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                        Supports PDFs, Word, Excel, images and archives
+                        Supports PDFs, Word, Excel, images and archives, up to 25 MB in total
                     </p>
                 </div>
             </div>
@@ -200,40 +257,35 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                         Files are deleted on {formatExpirationDate(expirationDate)}
                     </FieldDescription>
                 </Field>
+
+                <EncryptionSchemeSelector
+                    optimized={optimized}
+                    onChange={setOptimized}
+                    files={selectedFiles}
+                    readerCount={recipients.length + 1}
+                    disabled={isUploading}
+                />
             </FieldGroup>
+
+            {selectedFiles.length > 0 && (
+                <p className={cn("text-sm", isOverLimit ? "text-destructive" : "text-muted-foreground")}>
+                    {formatBytes(totalBytes)} of 25 MB
+                    {isOverLimit && ". Remove some files to upload."}
+                </p>
+            )}
 
             {isError && (
                 <p className="text-sm text-destructive">
-                    Upload failed. Please try again.
+                    {errorMessage}
                 </p>
             )}
 
             <Button
-                className={cn(
-                    "w-full relative overflow-hidden",
-                    isSuccess && "bg-green-600 hover:bg-green-600 disabled:opacity-100"
-                )}
+                className="w-full"
                 onClick={handleUpload}
-                disabled={selectedFiles.length === 0 || isUploading || title.length === 0 || isSuccess}
+                disabled={selectedFiles.length === 0 || isOverLimit || title.length === 0}
             >
-                {isUploading && (
-                    <div
-                        className="absolute inset-0 bg-primary/30 transition-all duration-300"
-                        style={{width: `${uploadProgress}%`}}
-                    />
-                )}
-                <span className="relative z-10">
-                    {isUploading ? (
-                        `Uploading... ${uploadProgress}%`
-                    ) : isSuccess ? (
-                        <span className="flex items-center gap-2">
-                            <Check className="size-4"/>
-                            Upload successful
-                        </span>
-                    ) : (
-                        "Upload"
-                    )}
-                </span>
+                Upload
             </Button>
         </div>
     );

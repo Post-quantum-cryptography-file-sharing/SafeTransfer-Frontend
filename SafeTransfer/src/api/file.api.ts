@@ -21,6 +21,9 @@ export const fileApi = {
     data.recipientEmails.forEach((email) => {
       formData.append('RecipientEmails', email);
     });
+    if (data.optimized !== undefined) {
+      formData.append('Optimized', String(data.optimized));
+    }
 
     const response = await apiClient.post<BatchResponse>('/api/file', formData, {
       headers: {
