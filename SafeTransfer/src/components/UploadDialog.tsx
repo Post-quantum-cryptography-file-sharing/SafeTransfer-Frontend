@@ -19,7 +19,7 @@ export function UploadDialog({isOpen, onClose}: UploadDialogProps) {
                 <DialogHeader>
                     <DialogTitle>Upload Files</DialogTitle>
                     <DialogDescription>
-                        Files are encrypted before they are stored. Only you and your recipients can open them.
+                        Files are encrypted before they are stored. Only you and the people you share them with can open them.
                     </DialogDescription>
                 </DialogHeader>
                 <FileUploader onSuccess={onClose}/>

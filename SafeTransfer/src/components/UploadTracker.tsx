@@ -1,4 +1,4 @@
-import {useEffect, useState} from "react";
+import {useEffect, useState, type ReactNode} from "react";
 import {Check, Circle, X} from "lucide-react";
 import {
     Trace,
@@ -23,6 +23,8 @@ interface UploadTrackerProps {
     progress: number;
     files: File[];
     recipientCount: number;
+    createLink?: boolean;
+    result?: ReactNode;
     optimized: boolean;
     encryptStartedAt: number | null;
     encryptFinishedAt: number | null;
@@ -56,10 +58,10 @@ function useElapsedSeconds(start: number | null, end: number | null) {
 }
 
 export function UploadTracker({
-    phase, progress, files, recipientCount, optimized,
+    phase, progress, files, recipientCount, createLink = false, result, optimized,
     encryptStartedAt, encryptFinishedAt, errorMessage, onBack, onClose,
 }: UploadTrackerProps) {
-    const readers = recipientCount + 1;
+    const readers = recipientCount + 1 + (createLink ? 1 : 0);
     const copies = files.length * readers;
     const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
     const storedBytes = files.reduce((sum, f) => sum + encryptedSize(f.size, optimized), 0) * readers;
@@ -106,8 +108,9 @@ export function UploadTracker({
                     <TraceCollapsibleContent>
                         <div className="space-y-1 text-sm">
                             <p>
-                                One copy for you and for each of {recipientCount} {recipientCount === 1 ? "recipient" : "recipients"},
-                                each encrypted with that reader's public key.
+                                One copy for you
+                                {recipientCount > 0 && `, one for each of ${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"}`}
+                                {createLink && " and one for the share link"}, each encrypted with its own public key.
                             </p>
                             {files.map((file, idx) => (
                                 <p key={`${file.name}-${idx}`} className="truncate">
@@ -122,7 +125,11 @@ export function UploadTracker({
                 <TraceLine status={lineStatus(shareStatus)}>
                     <StepIcon status={shareStatus}/>
                     <TraceTitle>
-                        {recipientCount === 0
+                        {createLink && recipientCount === 0
+                            ? (shareStatus === "done" ? "Share link created" : "Create share link")
+                            : createLink
+                            ? (shareStatus === "done" ? "Shared" : "Share") + ` with ${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"} and a link`
+                            : recipientCount === 0
                             ? (shareStatus === "done" ? "Saved to your files" : "Save to your files")
                             : (shareStatus === "done" ? "Shared" : "Share") + ` with ${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"}`}
                     </TraceTitle>
@@ -137,6 +144,8 @@ export function UploadTracker({
                     </Button>
                 </div>
             )}
+
+            {phase === "done" && result}
 
             {phase === "done" && (
                 <Button className="w-full" onClick={onClose}>

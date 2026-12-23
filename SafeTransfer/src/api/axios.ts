@@ -11,8 +11,9 @@ export const apiClient = axios.create({
 apiClient.interceptors.response.use(
     (response) => response,
     (error: AxiosError) => {
-        const isAuthPage = window.location.pathname === '/login' || window.location.pathname === '/register';
-        if (error.response?.status === 401 && !isAuthPage) {
+        const path = window.location.pathname;
+        const isPublicPage = path === '/login' || path === '/register' || path.startsWith('/s/');
+        if (error.response?.status === 401 && !isPublicPage) {
             window.location.href = '/login';
         }
         return Promise.reject(error);

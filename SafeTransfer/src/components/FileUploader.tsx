@@ -11,9 +11,10 @@ import {
 } from "@/components/ui/attachment.tsx";
 import {getFileIcon} from "@/lib/getFileIcon.tsx";
 import {formatBytes} from "@/lib/formatBytes.ts";
-import {Field, FieldDescription, FieldGroup, FieldLabel} from "@/components/ui/field.tsx";
+import {Field, FieldContent, FieldDescription, FieldGroup, FieldLabel} from "@/components/ui/field.tsx";
 import {Input} from "@/components/ui/input.tsx";
 import {Tabs, TabsList, TabsTrigger} from "@/components/ui/tabs.tsx";
+import {Switch} from "@/components/ui/switch.tsx";
 import {Button} from "@/components/ui/button.tsx";
 import {fileApi} from "@/api/file.api.ts";
 import {queryKeys} from "@/hooks/queryKeys.ts";
@@ -23,6 +24,8 @@ import {cn} from "cn";
 import {isAxiosError} from "axios";
 import {UploadTracker, type UploadPhase} from "@/components/UploadTracker.tsx";
 import {EncryptionSchemeSelector} from "@/components/EncryptionSchemeSelector.tsx";
+import {ShareLinkResult} from "@/components/ShareLinkResult.tsx";
+import type {CreatedLinkResponse} from "@/types/link.types.ts";
 
 interface FileUploaderProps {
     onSuccess?: () => void;
@@ -39,6 +42,9 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
     const [title, setTitle] = useState("");
     const [expirationDays, setExpirationDays] = useState("7");
     const [recipients, setRecipients] = useState<Recipient[]>([]);
+    const [createLink, setCreateLink] = useState(false);
+    const [linkPassword, setLinkPassword] = useState("");
+    const [createdLink, setCreatedLink] = useState<CreatedLinkResponse | null>(null);
     const [optimized, setOptimized] = useState(true);
     const [uploadState, setUploadState] = useState<UploadState>("idle");
     const [uploadProgress, setUploadProgress] = useState(0);
@@ -58,6 +64,9 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
         setTitle("");
         setExpirationDays("7");
         setRecipients([]);
+        setCreateLink(false);
+        setLinkPassword("");
+        setCreatedLink(null);
         setOptimized(true);
         setUploadState("idle");
         resetTracker();
@@ -116,7 +125,7 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
         resetTracker();
 
         try {
-            await fileApi.uploadFiles({
+            const batch = await fileApi.uploadFiles({
                 data: {
                     files: selectedFiles,
                     title: title || "Untitled",
@@ -124,6 +133,8 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                     recipientIds,
                     recipientEmails,
                     optimized,
+                    createLink,
+                    linkPassword: createLink ? linkPassword : undefined,
                 },
                 onProgress: (progress) => {
                     setUploadProgress(progress);
@@ -133,6 +144,7 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
             });
             setEncryptStartedAt((start) => start ?? Date.now());
             setEncryptFinishedAt(Date.now());
+            setCreatedLink(batch.link ?? null);
             setUploadState("success");
             await queryClient.invalidateQueries({queryKey: queryKeys.myBatches});
         } catch (error) {
@@ -161,6 +173,8 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                 progress={uploadProgress}
                 files={selectedFiles}
                 recipientCount={recipients.length}
+                createLink={createLink}
+                result={createdLink && <ShareLinkResult link={createdLink}/>}
                 optimized={optimized}
                 encryptStartedAt={encryptStartedAt}
                 encryptFinishedAt={encryptFinishedAt}
@@ -233,6 +247,41 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                     />
                 </Field>
 
+                <Field orientation="horizontal">
+                    <Switch
+                        id="create-link"
+                        checked={createLink}
+                        onCheckedChange={setCreateLink}
+                        disabled={isUploading}
+                    />
+                    <FieldContent>
+                        <FieldLabel htmlFor="create-link">Create a share link</FieldLabel>
+                        <FieldDescription>
+                            Anyone with the link can download the files until they expire.
+                        </FieldDescription>
+                    </FieldContent>
+                </Field>
+
+                {createLink && (
+                    <Field>
+                        <FieldLabel htmlFor="link-password">
+                            Link password <span className="font-normal text-muted-foreground">(optional)</span>
+                        </FieldLabel>
+                        <Input
+                            id="link-password"
+                            type="password"
+                            placeholder="Leave empty for no password"
+                            value={linkPassword}
+                            onChange={(e) => setLinkPassword(e.target.value)}
+                            autoComplete="new-password"
+                            disabled={isUploading}
+                        />
+                        <FieldDescription>
+                            Send the password separately from the link, for example by text message.
+                        </FieldDescription>
+                    </Field>
+                )}
+
                 <Field>
                     <FieldLabel>Title</FieldLabel>
                     <Input
@@ -262,7 +311,7 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                     optimized={optimized}
                     onChange={setOptimized}
                     files={selectedFiles}
-                    readerCount={recipients.length + 1}
+                    readerCount={recipients.length + 1 + (createLink ? 1 : 0)}
                     disabled={isUploading}
                 />
             </FieldGroup>
@@ -285,7 +334,7 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                 onClick={handleUpload}
                 disabled={selectedFiles.length === 0 || isOverLimit || title.length === 0}
             >
-                Upload
+                {createLink ? "Upload and create link" : "Upload"}
             </Button>
         </div>
     );

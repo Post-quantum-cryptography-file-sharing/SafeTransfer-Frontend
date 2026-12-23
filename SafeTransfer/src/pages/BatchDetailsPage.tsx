@@ -5,6 +5,7 @@ import {BatchHeader} from "@/components/BatchHeader.tsx";
 import {BatchDetailsSkeleton} from "@/components/BatchDetailsSkeleton.tsx";
 import {BatchFilesCard} from "@/components/BatchFilesCard.tsx";
 import {BatchRecipientsCard} from "@/components/BatchRecipientsCard.tsx";
+import {BatchShareLinksCard} from "@/components/BatchShareLinksCard.tsx";
 
 export function BatchDetailsPage() {
     const params = useParams()
@@ -22,7 +23,10 @@ export function BatchDetailsPage() {
 
                     <div className="flex flex-wrap items-start gap-6">
                         <BatchFilesCard files={batch!.files} zipFileName={batch!.title}/>
-                        <BatchRecipientsCard batchId={batch!.id} recipients={batch!.recipients}/>
+                        <div className="flex flex-1 basis-md min-w-0 flex-col gap-6">
+                            <BatchShareLinksCard batchId={batch!.id}/>
+                            <BatchRecipientsCard batchId={batch!.id} recipients={batch!.recipients}/>
+                        </div>
                     </div>
                 </>
             )}

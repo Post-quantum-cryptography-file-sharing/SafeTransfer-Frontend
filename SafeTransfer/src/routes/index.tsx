@@ -7,6 +7,7 @@ import { DashboardLayout } from '@/components/DashboardLayout';
 import {MyFilesPage} from "@/pages/MyFilesPage.tsx";
 import {SharedWithMePage} from "@/pages/SharedWithMePage.tsx";
 import {BatchDetailsPage} from "@/pages/BatchDetailsPage.tsx";
+import {SharedLinkPage} from "@/pages/SharedLinkPage.tsx";
 
 export function AppRoutes() {
   return (
@@ -23,6 +24,8 @@ export function AppRoutes() {
           <Route path="/batch/:id" element={<BatchDetailsPage />} />
         </Route>
       </Route>
+
+      <Route path="/s/:id" element={<SharedLinkPage />} />
 
       <Route path="/" element={<Navigate to="/files" replace />} />
       <Route path="*" element={<Navigate to="/files" replace />} />

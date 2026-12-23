@@ -42,7 +42,7 @@ export function BatchRecipientsCard({batchId, recipients}: BatchRecipientsCardPr
     }
 
     return (
-        <section className="flex-1 basis-[420px] min-w-0 rounded-xl border bg-card shadow-xs">
+        <section className="min-w-0 rounded-xl border bg-card shadow-xs">
             <div className="flex flex-col gap-3 px-4 pt-4 pb-3 border-b border-muted">
                 <div className="flex items-baseline justify-between">
                     <h2 className="font-semibold">Recipients</h2>
