@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {Clock, Lock, Plus, Trash2} from "lucide-react";
+import {Lock, Plus, Trash2} from "lucide-react";
 import {Badge} from "@/components/ui/badge.tsx";
 import {Button} from "@/components/ui/button.tsx";
 import {Card, CardAction, CardContent, CardHeader, CardTitle} from "@/components/ui/card.tsx";
@@ -12,7 +12,6 @@ import {useBatchLinks} from "@/hooks/queries/useBatchLinks.ts";
 import {useCreateLink} from "@/hooks/mutations/useCreateLink.ts";
 import {useRevokeLink} from "@/hooks/mutations/useRevokeLink.ts";
 import {buildShareUrl} from "@/lib/shareLink.ts";
-import {formatDate} from "@/lib/formatDate.ts";
 
 const MAX_LINKS = 5;
 
