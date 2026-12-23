@@ -1,3 +1,5 @@
+import type {CreatedLinkResponse} from './link.types';
+
 export interface FileResponse {
   id: string;
   fileName: string;
@@ -20,6 +22,7 @@ export interface BatchResponse {
   expiresAt: string;
   files: FileResponse[];
   recipients: RecipientResponse[];
+  link?: CreatedLinkResponse | null;
 }
 
 export interface SharedBatchResponse {
@@ -38,6 +41,8 @@ export interface UploadFilesRequest {
   recipientIds: string[];
   recipientEmails: string[];
   optimized?: boolean;
+  createLink?: boolean;
+  linkPassword?: string;
 }
 
 export interface ModifyRecipientsRequest {

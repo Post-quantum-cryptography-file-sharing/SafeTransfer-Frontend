@@ -24,6 +24,12 @@ export const fileApi = {
     if (data.optimized !== undefined) {
       formData.append('Optimized', String(data.optimized));
     }
+    if (data.createLink) {
+      formData.append('CreateLink', 'true');
+      if (data.linkPassword) {
+        formData.append('LinkPassword', data.linkPassword);
+      }
+    }
 
     const response = await apiClient.post<BatchResponse>('/api/file', formData, {
       headers: {
