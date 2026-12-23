@@ -15,7 +15,7 @@ interface UploadDialogProps {
 export function UploadDialog({isOpen, onClose}: UploadDialogProps) {
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent className="sm:max-w-lg lg:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>Upload Files</DialogTitle>
                     <DialogDescription>

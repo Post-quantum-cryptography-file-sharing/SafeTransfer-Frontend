@@ -37,6 +37,7 @@ export interface UploadFilesRequest {
   expiresAt: string;
   recipientIds: string[];
   recipientEmails: string[];
+  optimized?: boolean;
 }
 
 export interface ModifyRecipientsRequest {

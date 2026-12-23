@@ -1,0 +1,148 @@
+import {useEffect, useState} from "react";
+import {Check, Circle, X} from "lucide-react";
+import {
+    Trace,
+    TraceCollapsible,
+    TraceCollapsibleContent,
+    TraceCollapsibleTrigger,
+    TraceDescription,
+    TraceIcon,
+    TraceLine,
+    TraceTitle,
+} from "@/components/ui/trace.tsx";
+import {Spinner} from "@/components/ui/spinner.tsx";
+import {Button} from "@/components/ui/button.tsx";
+import {formatBytes} from "@/lib/formatBytes.ts";
+import {encryptedSize} from "@/lib/encryptedSize.ts";
+
+export type UploadPhase = "sending" | "encrypting" | "done" | "failed";
+type StepStatus = "done" | "running" | "pending" | "error";
+
+interface UploadTrackerProps {
+    phase: UploadPhase;
+    progress: number;
+    files: File[];
+    recipientCount: number;
+    optimized: boolean;
+    encryptStartedAt: number | null;
+    encryptFinishedAt: number | null;
+    errorMessage: string;
+    onBack: () => void;
+    onClose: () => void;
+}
+
+function StepIcon({status}: { status: StepStatus }) {
+    return (
+        <TraceIcon>
+            {status === "done" && <Check className="size-4 text-green-600"/>}
+            {status === "running" && <Spinner className="size-4"/>}
+            {status === "pending" && <Circle className="size-4 text-muted-foreground"/>}
+            {status === "error" && <X className="size-4 text-destructive"/>}
+        </TraceIcon>
+    );
+}
+
+const lineStatus = (status: StepStatus) => (status === "done" ? undefined : status);
+
+function useElapsedSeconds(start: number | null, end: number | null) {
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        if (start === null || end !== null) return;
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [start, end]);
+    if (start === null) return 0;
+    return Math.max(0, Math.round(((end ?? now) - start) / 1000));
+}
+
+export function UploadTracker({
+    phase, progress, files, recipientCount, optimized,
+    encryptStartedAt, encryptFinishedAt, errorMessage, onBack, onClose,
+}: UploadTrackerProps) {
+    const readers = recipientCount + 1;
+    const copies = files.length * readers;
+    const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+    const storedBytes = files.reduce((sum, f) => sum + encryptedSize(f.size, optimized), 0) * readers;
+    const elapsed = useElapsedSeconds(encryptStartedAt, encryptFinishedAt);
+    const scheme = optimized ? "optimized" : "classic";
+
+    const failedWhileSending = phase === "failed" && encryptStartedAt === null;
+
+    const uploadStatus: StepStatus =
+        phase === "sending" ? "running" : failedWhileSending ? "error" : "done";
+    const encryptStatus: StepStatus =
+        phase === "sending" || failedWhileSending ? "pending"
+            : phase === "encrypting" ? "running"
+                : phase === "failed" ? "error" : "done";
+    const shareStatus: StepStatus = phase === "done" ? "done" : "pending";
+
+    return (
+        <div className="space-y-4">
+            <Trace>
+                <TraceLine status={lineStatus(uploadStatus)}>
+                    <StepIcon status={uploadStatus}/>
+                    <TraceTitle>
+                        {uploadStatus === "done" ? "Uploaded" : "Uploading"} {files.length} {files.length === 1 ? "file" : "files"}
+                    </TraceTitle>
+                    <TraceDescription>
+                        {uploadStatus === "running" ? `${progress}%` : formatBytes(totalBytes)}
+                    </TraceDescription>
+                </TraceLine>
+
+                <TraceCollapsible>
+                    <TraceCollapsibleTrigger>
+                        <TraceLine status={lineStatus(encryptStatus)}>
+                            <StepIcon status={encryptStatus}/>
+                            <TraceTitle>
+                                {encryptStatus === "done" ? "Encrypted" : "Encrypting"} with {scheme} Ring-LWE
+                            </TraceTitle>
+                            <TraceDescription>
+                                {encryptStatus === "pending"
+                                    ? `${copies} ${copies === 1 ? "copy" : "copies"}`
+                                    : `${copies} ${copies === 1 ? "copy" : "copies"} · ${elapsed} s`}
+                            </TraceDescription>
+                        </TraceLine>
+                    </TraceCollapsibleTrigger>
+                    <TraceCollapsibleContent>
+                        <div className="space-y-1 text-sm">
+                            <p>
+                                One copy for you and for each of {recipientCount} {recipientCount === 1 ? "recipient" : "recipients"},
+                                each encrypted with that reader's public key.
+                            </p>
+                            {files.map((file, idx) => (
+                                <p key={`${file.name}-${idx}`} className="truncate">
+                                    {file.name}: {formatBytes(file.size)} → {formatBytes(encryptedSize(file.size, optimized))} × {readers}
+                                </p>
+                            ))}
+                            <p>Stored in total: {formatBytes(storedBytes)}</p>
+                        </div>
+                    </TraceCollapsibleContent>
+                </TraceCollapsible>
+
+                <TraceLine status={lineStatus(shareStatus)}>
+                    <StepIcon status={shareStatus}/>
+                    <TraceTitle>
+                        {recipientCount === 0
+                            ? (shareStatus === "done" ? "Saved to your files" : "Save to your files")
+                            : (shareStatus === "done" ? "Shared" : "Share") + ` with ${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"}`}
+                    </TraceTitle>
+                </TraceLine>
+            </Trace>
+
+            {phase === "failed" && (
+                <div className="space-y-3">
+                    <p className="text-sm text-destructive">{errorMessage}</p>
+                    <Button variant="outline" className="w-full" onClick={onBack}>
+                        Back to upload
+                    </Button>
+                </div>
+            )}
+
+            {phase === "done" && (
+                <Button className="w-full" onClick={onClose}>
+                    Done
+                </Button>
+            )}
+        </div>
+    );
+}
