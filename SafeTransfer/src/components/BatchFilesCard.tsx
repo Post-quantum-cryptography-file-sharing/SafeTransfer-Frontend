@@ -1,4 +1,8 @@
-import {Download} from "lucide-react";
+import {useCallback, useState} from "react";
+import {Download, Eye} from "lucide-react";
+import {FilePreviewDialog} from "@/components/FilePreviewDialog.tsx";
+import {getPreviewKind} from "@/lib/getPreviewKind.ts";
+import {fileApi} from "@/api/file.api.ts";
 import {Button} from "@/components/ui/button.tsx";
 import {Spinner} from "@/components/ui/spinner.tsx";
 import {DownloadAllButton} from "@/components/DownloadAllButton.tsx";
@@ -14,6 +18,8 @@ interface BatchFilesCardProps {
 
 export function BatchFilesCard({files, zipFileName}: BatchFilesCardProps) {
     const downloadFile = useDownloadFile()
+    const [preview, setPreview] = useState<FileResponse | null>(null)
+    const load = useCallback((f: FileResponse) => fileApi.downloadFile(f.id), [])
 
     return (
         <section className="flex-1 basis-[420px] min-w-0 rounded-xl border bg-card shadow-xs">
@@ -33,6 +39,12 @@ export function BatchFilesCard({files, zipFileName}: BatchFilesCardProps) {
                             <span className="text-sm text-muted-foreground whitespace-nowrap">
                                 {formatBytes(file.sizeBytes)}
                             </span>
+                            {getPreviewKind(file.fileName) && (
+                                <Button variant="outline" size="icon" aria-label={`Preview ${file.fileName}`}
+                                        onClick={() => setPreview(file)}>
+                                    <Eye className="size-3.5"/>
+                                </Button>
+                            )}
                             <Button
                                 variant="outline"
                                 size="icon"
@@ -46,6 +58,7 @@ export function BatchFilesCard({files, zipFileName}: BatchFilesCardProps) {
                     )
                 })}
             </ul>
+            <FilePreviewDialog file={preview} load={load} onClose={() => setPreview(null)}/>
         </section>
     )
 }

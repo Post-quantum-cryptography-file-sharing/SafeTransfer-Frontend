@@ -1,4 +1,6 @@
-import {useState} from "react";
+import {useCallback, useState} from "react";
+import {FilePreviewDialog} from "@/components/FilePreviewDialog.tsx";
+import type {FileResponse} from "@/types/file.types.ts";
 import {useLocation, useParams} from "react-router-dom";
 import {useQuery} from "@tanstack/react-query";
 import {isAxiosError} from "axios";
@@ -67,6 +69,8 @@ function SharedFiles({linkId, access, batch}: SharedFilesProps) {
     const {downloads, allProgress, isBusy, download, downloadAll} = useLinkDownloads(linkId, access);
     const totalBytes = batch.files.reduce((sum, f) => sum + f.sizeBytes, 0);
     const fileCount = batch.files.length;
+    const [preview, setPreview] = useState<FileResponse | null>(null);
+    const load = useCallback((f: FileResponse) => linkApi.downloadFile(linkId, f.id, {secret: access.secret, password: access.password}), [linkId, access.secret, access.password]);
 
     return (
         <div className="min-h-dvh bg-background">
@@ -93,7 +97,9 @@ function SharedFiles({linkId, access, batch}: SharedFilesProps) {
                     isBusy={isBusy}
                     onDownload={download}
                     onDownloadAll={() => downloadAll(batch.files, batch.title)}
+                    onPreview={setPreview}
                 />
+                <FilePreviewDialog file={preview} load={load} onClose={() => setPreview(null)}/>
 
                 <p className="flex items-start gap-2 text-sm text-muted-foreground">
                     <ShieldCheck className="size-4 shrink-0 mt-0.5"/>

@@ -1,7 +1,7 @@
 import {useCallback, useState} from "react";
 import {useDropzone} from "react-dropzone";
 import {useQueryClient} from "@tanstack/react-query";
-import {UploadCloud, X} from "lucide-react";
+import {Link2, UploadCloud, Users, X} from "lucide-react";
 import {
     Attachment, AttachmentAction, AttachmentActions,
     AttachmentContent,
@@ -11,10 +11,9 @@ import {
 } from "@/components/ui/attachment.tsx";
 import {getFileIcon} from "@/lib/getFileIcon.tsx";
 import {formatBytes} from "@/lib/formatBytes.ts";
-import {Field, FieldContent, FieldDescription, FieldGroup, FieldLabel} from "@/components/ui/field.tsx";
+import {Field, FieldDescription, FieldGroup, FieldLabel} from "@/components/ui/field.tsx";
 import {Input} from "@/components/ui/input.tsx";
 import {Tabs, TabsList, TabsTrigger} from "@/components/ui/tabs.tsx";
-import {Switch} from "@/components/ui/switch.tsx";
 import {Button} from "@/components/ui/button.tsx";
 import {fileApi} from "@/api/file.api.ts";
 import {queryKeys} from "@/hooks/queryKeys.ts";
@@ -33,6 +32,7 @@ interface FileUploaderProps {
 
 // "error" is a problem with the form (shown inline); "failed" is a failed upload (shown in the tracker).
 type UploadState = "idle" | "uploading" | "success" | "error" | "failed";
+type ShareTab = "people" | "link";
 
 // Matches MaxUploadBytes on the API's upload endpoint (whole request, all files together).
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -42,7 +42,8 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
     const [title, setTitle] = useState("");
     const [expirationDays, setExpirationDays] = useState("7");
     const [recipients, setRecipients] = useState<Recipient[]>([]);
-    const [createLink, setCreateLink] = useState(false);
+    const [shareTab, setShareTab] = useState<ShareTab>("people");
+    const createLink = shareTab === "link";
     const [linkPassword, setLinkPassword] = useState("");
     const [createdLink, setCreatedLink] = useState<CreatedLinkResponse | null>(null);
     const [optimized, setOptimized] = useState(true);
@@ -64,7 +65,7 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
         setTitle("");
         setExpirationDays("7");
         setRecipients([]);
-        setCreateLink(false);
+        setShareTab("people");
         setLinkPassword("");
         setCreatedLink(null);
         setOptimized(true);
@@ -118,8 +119,9 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
     const handleUpload = async () => {
         if (selectedFiles.length === 0) return;
 
-        const recipientIds = recipients.filter((r) => r.id).map((r) => r.id!);
-        const recipientEmails = recipients.filter((r) => r.isTemporary).map((r) => r.email);
+        const sharedRecipients = createLink ? [] : recipients;
+        const recipientIds = sharedRecipients.filter((r) => r.id).map((r) => r.id!);
+        const recipientEmails = sharedRecipients.filter((r) => r.isTemporary).map((r) => r.email);
 
         setUploadState("uploading");
         resetTracker();
@@ -172,7 +174,7 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                 phase={phase}
                 progress={uploadProgress}
                 files={selectedFiles}
-                recipientCount={recipients.length}
+                recipientCount={createLink ? 0 : recipients.length}
                 createLink={createLink}
                 result={createdLink && <ShareLinkResult link={createdLink}/>}
                 optimized={optimized}
@@ -240,29 +242,31 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
 
             <FieldGroup>
                 <Field>
-                    <FieldLabel>Recipients</FieldLabel>
-                    <RecipientSelector
-                        recipients={recipients}
-                        onChange={setRecipients}
-                    />
+                    <FieldLabel>Share with</FieldLabel>
+                    <Tabs value={shareTab} onValueChange={(value) => setShareTab(value as ShareTab)}>
+                        <TabsList className="w-full">
+                            <TabsTrigger value="people" disabled={isUploading}>
+                                <Users/>
+                                People
+                            </TabsTrigger>
+                            <TabsTrigger value="link" disabled={isUploading}>
+                                <Link2/>
+                                Anyone with the link
+                            </TabsTrigger>
+                        </TabsList>
+                    </Tabs>
                 </Field>
 
-                <Field orientation="horizontal">
-                    <Switch
-                        id="create-link"
-                        checked={createLink}
-                        onCheckedChange={setCreateLink}
-                        disabled={isUploading}
-                    />
-                    <FieldContent>
-                        <FieldLabel htmlFor="create-link">Create a share link</FieldLabel>
-                        <FieldDescription>
-                            Anyone with the link can download the files until they expire.
-                        </FieldDescription>
-                    </FieldContent>
-                </Field>
+                {shareTab === "people" && (
+                    <Field>
+                        <RecipientSelector
+                            recipients={recipients}
+                            onChange={setRecipients}
+                        />
+                    </Field>
+                )}
 
-                {createLink && (
+                {shareTab === "link" && (
                     <Field>
                         <FieldLabel htmlFor="link-password">
                             Link password <span className="font-normal text-muted-foreground">(optional)</span>
@@ -277,7 +281,8 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                             disabled={isUploading}
                         />
                         <FieldDescription>
-                            Send the password separately from the link, for example by text message.
+                            Anyone with the link can download the files until they expire. Send the password
+                            separately from the link, for example by text message.
                         </FieldDescription>
                     </Field>
                 )}
@@ -311,7 +316,7 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                     optimized={optimized}
                     onChange={setOptimized}
                     files={selectedFiles}
-                    readerCount={recipients.length + 1 + (createLink ? 1 : 0)}
+                    readerCount={(createLink ? 1 : recipients.length) + 1}
                     disabled={isUploading}
                 />
             </FieldGroup>
