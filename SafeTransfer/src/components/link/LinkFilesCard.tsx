@@ -1,4 +1,5 @@
-import {Archive, Check, Download, RotateCw} from "lucide-react";
+import {Archive, Check, Download, Eye, RotateCw} from "lucide-react";
+import {getPreviewKind} from "@/lib/getPreviewKind.ts";
 import {Button} from "@/components/ui/button.tsx";
 import {Card, CardAction, CardContent, CardHeader, CardTitle} from "@/components/ui/card.tsx";
 import {Progress} from "@/components/ui/progress.tsx";
@@ -15,6 +16,7 @@ interface LinkFilesCardProps {
     isBusy: boolean;
     onDownload: (file: FileResponse) => void;
     onDownloadAll: () => void;
+    onPreview: (file: FileResponse) => void;
 }
 
 function FileStatus({file, state}: { file: FileResponse; state?: LinkDownloadState }) {
@@ -42,7 +44,7 @@ function FileStatus({file, state}: { file: FileResponse; state?: LinkDownloadSta
     return <span className="text-sm text-muted-foreground whitespace-nowrap">{formatBytes(file.sizeBytes)}</span>;
 }
 
-export function LinkFilesCard({files, downloads, allProgress, isBusy, onDownload, onDownloadAll}: LinkFilesCardProps) {
+export function LinkFilesCard({files, downloads, allProgress, isBusy, onDownload, onDownloadAll, onPreview}: LinkFilesCardProps) {
     return (
         <Card>
             <CardHeader className="border-b">
@@ -69,6 +71,12 @@ export function LinkFilesCard({files, downloads, allProgress, isBusy, onDownload
                                     {getFileIcon(file.fileName, "size-4 shrink-0")}
                                     <span className="flex-1 min-w-0 truncate text-base">{file.fileName}</span>
                                     <FileStatus file={file} state={state}/>
+                                    {getPreviewKind(file.fileName) && (
+                                        <Button variant="outline" size="icon" aria-label={`Preview ${file.fileName}`}
+                                                onClick={() => onPreview(file)}>
+                                            <Eye/>
+                                        </Button>
+                                    )}
                                     <Button
                                         variant="outline"
                                         size="icon"
