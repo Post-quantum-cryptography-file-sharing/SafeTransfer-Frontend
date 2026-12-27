@@ -76,7 +76,7 @@ export function UploadTracker({
         phase === "sending" || failedWhileSending ? "pending"
             : phase === "encrypting" ? "running"
                 : phase === "failed" ? "error" : "done";
-    const shareStatus: StepStatus = phase === "done" ? "done" : "pending";
+    const shareStatus: StepStatus = phase === "encrypting" || phase === "done" || (phase === "failed" && !failedWhileSending) ? "done" : "pending";
 
     return (
         <div className="space-y-4">
@@ -91,12 +91,25 @@ export function UploadTracker({
                     </TraceDescription>
                 </TraceLine>
 
+                <TraceLine status={lineStatus(shareStatus)}>
+                    <StepIcon status={shareStatus}/>
+                    <TraceTitle>
+                        {createLink && recipientCount === 0
+                            ? (shareStatus === "done" ? "Share link created" : "Create share link")
+                            : createLink
+                            ? (shareStatus === "done" ? "Shared" : "Share") + ` with ${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"} and a link`
+                            : recipientCount === 0
+                            ? (shareStatus === "done" ? "Saved to your files" : "Save to your files")
+                            : (shareStatus === "done" ? "Shared" : "Share") + ` with ${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"}`}
+                    </TraceTitle>
+                </TraceLine>
+
                 <TraceCollapsible>
                     <TraceCollapsibleTrigger>
                         <TraceLine status={lineStatus(encryptStatus)}>
                             <StepIcon status={encryptStatus}/>
                             <TraceTitle>
-                                {encryptStatus === "done" ? "Encrypted" : "Encrypting"} with {scheme} Ring-LWE
+                                {encryptStatus === "done" ? "Encrypted" : encryptStatus === "running" ? "Encrypting in the background" : "Encrypt"} with {scheme} Ring-LWE
                             </TraceTitle>
                             <TraceDescription>
                                 {encryptStatus === "pending"
@@ -121,19 +134,6 @@ export function UploadTracker({
                         </div>
                     </TraceCollapsibleContent>
                 </TraceCollapsible>
-
-                <TraceLine status={lineStatus(shareStatus)}>
-                    <StepIcon status={shareStatus}/>
-                    <TraceTitle>
-                        {createLink && recipientCount === 0
-                            ? (shareStatus === "done" ? "Share link created" : "Create share link")
-                            : createLink
-                            ? (shareStatus === "done" ? "Shared" : "Share") + ` with ${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"} and a link`
-                            : recipientCount === 0
-                            ? (shareStatus === "done" ? "Saved to your files" : "Save to your files")
-                            : (shareStatus === "done" ? "Shared" : "Share") + ` with ${recipientCount} ${recipientCount === 1 ? "recipient" : "recipients"}`}
-                    </TraceTitle>
-                </TraceLine>
             </Trace>
 
             {phase === "failed" && (
@@ -145,7 +145,20 @@ export function UploadTracker({
                 </div>
             )}
 
-            {phase === "done" && result}
+            {phase === "encrypting" && (
+                <p className="text-sm text-muted-foreground">
+                    Your files are uploaded. You can close this window: encryption keeps going on the server, and the
+                    batch shows as Encrypting in My files until it's done.
+                </p>
+            )}
+
+            {(phase === "encrypting" || phase === "done") && result}
+
+            {phase === "encrypting" && (
+                <Button variant="outline" className="w-full" onClick={onClose}>
+                    Close
+                </Button>
+            )}
 
             {phase === "done" && (
                 <Button className="w-full" onClick={onClose}>

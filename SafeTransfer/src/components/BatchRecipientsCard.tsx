@@ -12,11 +12,12 @@ import type {RecipientResponse} from "@/types/file.types.ts";
 interface BatchRecipientsCardProps {
     batchId: string;
     recipients: RecipientResponse[];
+    locked?: boolean;
 }
 
 const SHORT_DATE_TIME: Intl.DateTimeFormatOptions = {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}
 
-export function BatchRecipientsCard({batchId, recipients}: BatchRecipientsCardProps) {
+export function BatchRecipientsCard({batchId, recipients, locked = false}: BatchRecipientsCardProps) {
     const [pending, setPending] = useState<Recipient[]>([])
     const addRecipients = useAddRecipients()
     const removeRecipient = useRemoveRecipient()
@@ -59,7 +60,7 @@ export function BatchRecipientsCard({batchId, recipients}: BatchRecipientsCardPr
                     </div>
                     <Button
                         onClick={handleAdd}
-                        disabled={newPending.length === 0 || addRecipients.isPending}
+                        disabled={locked || newPending.length === 0 || addRecipients.isPending}
                     >
                         {addRecipients.isPending ? <Spinner/> : <UserPlus/>}
                         Add
@@ -108,7 +109,7 @@ export function BatchRecipientsCard({batchId, recipients}: BatchRecipientsCardPr
                                     size="icon"
                                     aria-label={`Remove ${name}`}
                                     className="text-muted-foreground"
-                                    disabled={isRemoving}
+                                    disabled={locked || isRemoving}
                                     onClick={() => removeRecipient.mutate({batchId, recipientId: r.id})}
                                 >
                                     {isRemoving ? <Spinner/> : <Trash2/>}

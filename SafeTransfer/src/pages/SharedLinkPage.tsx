@@ -4,7 +4,11 @@ import type {FileResponse} from "@/types/file.types.ts";
 import {useLocation, useParams} from "react-router-dom";
 import {useQuery} from "@tanstack/react-query";
 import {isAxiosError} from "axios";
-import {ShieldCheck} from "lucide-react";
+import {RotateCw, ShieldCheck} from "lucide-react";
+import {Button} from "@/components/ui/button.tsx";
+import {Card, CardContent} from "@/components/ui/card.tsx";
+import {Spinner} from "@/components/ui/spinner.tsx";
+import {ENCRYPTING_POLL_MS, isEncrypting} from "@/lib/batchStatus.ts";
 import {linkApi} from "@/api/link.api.ts";
 import {queryKeys} from "@/hooks/queryKeys.ts";
 import {useLinkDownloads} from "@/hooks/useLinkDownloads.ts";
@@ -40,12 +44,23 @@ export function SharedLinkPage() {
         enabled: !!info.data && (!requiresPassword || password !== null),
         retry: false,
         staleTime: Infinity,
+        refetchInterval: (query) => (isEncrypting(query.state.data?.status) ? ENCRYPTING_POLL_MS : false),
     });
 
     if (!secret) return <LinkIncomplete linkId={id}/>;
     if (info.isPending) return <LinkLoading/>;
     if (info.isError) return <LinkUnavailable/>;
-    if (opened.data) return <SharedFiles linkId={id} access={access} batch={opened.data}/>;
+    if (opened.data) {
+        return (
+            <SharedFiles
+                linkId={id}
+                access={access}
+                batch={opened.data}
+                isRefreshing={opened.isFetching}
+                onRetry={() => opened.refetch()}
+            />
+        );
+    }
     if (opened.isError && !hasStatus(opened.error, 401)) return <LinkUnavailable/>;
     if (requiresPassword) {
         return (
@@ -63,9 +78,40 @@ interface SharedFilesProps {
     linkId: string;
     access: OpenLinkRequest;
     batch: LinkBatchResponse;
+    isRefreshing: boolean;
+    onRetry: () => void;
 }
 
-function SharedFiles({linkId, access, batch}: SharedFilesProps) {
+function NotReadyCard({failed, isRefreshing, onRetry}: { failed: boolean; isRefreshing: boolean; onRetry: () => void }) {
+    return (
+        <Card>
+            <CardContent className="flex flex-col items-start gap-3">
+                {failed ? (
+                    <p className="text-destructive">
+                        These files couldn't be prepared. Ask the person who shared them to upload them again.
+                    </p>
+                ) : (
+                    <>
+                        <p className="flex items-center gap-2 font-medium">
+                            <Spinner/>
+                            These files are still being prepared
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                            They're being encrypted for this link right now. This page checks again by itself, or you
+                            can retry in a moment.
+                        </p>
+                        <Button variant="outline" onClick={onRetry} disabled={isRefreshing}>
+                            {isRefreshing ? <Spinner/> : <RotateCw/>}
+                            Retry
+                        </Button>
+                    </>
+                )}
+            </CardContent>
+        </Card>
+    );
+}
+
+function SharedFiles({linkId, access, batch, isRefreshing, onRetry}: SharedFilesProps) {
     const {downloads, allProgress, isBusy, download, downloadAll} = useLinkDownloads(linkId, access);
     const totalBytes = batch.files.reduce((sum, f) => sum + f.sizeBytes, 0);
     const fileCount = batch.files.length;
@@ -90,6 +136,9 @@ function SharedFiles({linkId, access, batch}: SharedFilesProps) {
                     </div>
                 </div>
 
+                {batch.status !== "Ready" ? (
+                    <NotReadyCard failed={batch.status === "Failed"} isRefreshing={isRefreshing} onRetry={onRetry}/>
+                ) : (
                 <LinkFilesCard
                     files={batch.files}
                     downloads={downloads}
@@ -99,6 +148,7 @@ function SharedFiles({linkId, access, batch}: SharedFilesProps) {
                     onDownloadAll={() => downloadAll(batch.files, batch.title)}
                     onPreview={setPreview}
                 />
+                )}
                 <FilePreviewDialog file={preview} load={load} onClose={() => setPreview(null)}/>
 
                 <p className="flex items-start gap-2 text-sm text-muted-foreground">

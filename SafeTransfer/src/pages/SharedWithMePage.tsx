@@ -12,6 +12,7 @@ import {ExpiresAtBadge} from "@/components/ExpiresAtBadge.tsx";
 import {getFileIcon} from "@/lib/getFileIcon.tsx";
 import {fileApi} from "@/api/file.api.ts";
 import {Spinner} from "@/components/ui/spinner.tsx";
+import {BatchStatusBadge} from "@/components/BatchStatusBadge.tsx";
 
 function DownloadButton({fileId, fileName, disabled}: {fileId: string; fileName: string; disabled?: boolean}) {
     const [isDownloading, setIsDownloading] = useState(false);
@@ -125,6 +126,7 @@ export function SharedWithMePage() {
 
             {batches?.map((batch) => {
                 const isExpired = new Date(batch.expiresAt).getTime() < Date.now();
+                const cantDownload = isExpired || batch.status !== "Ready";
                 return (
                 <Card key={batch.id}>
                     <CardHeader className="flex flex-col sm:flex-row sm:items-center gap-4">
@@ -140,8 +142,9 @@ export function SharedWithMePage() {
                             </div>
                         </div>
                         <div className="sm:ms-auto flex items-center gap-3">
+                            <BatchStatusBadge status={batch.status} />
                             <ExpiresAtBadge expiresAtString={batch.expiresAt} />
-                            <DownloadAllButton files={batch.files} zipFileName={batch.title} disabled={isExpired} />
+                            <DownloadAllButton files={batch.files} zipFileName={batch.title} disabled={cantDownload} />
                         </div>
                     </CardHeader>
                     <Separator/>
@@ -153,7 +156,7 @@ export function SharedWithMePage() {
                                     <span className="truncate">{file.fileName}</span>
                                 </div>
                                 <p className="text-muted-foreground text-sm shrink-0">{formatBytes(file.sizeBytes)}</p>
-                                <DownloadButton fileId={file.id} fileName={file.fileName} disabled={isExpired} />
+                                <DownloadButton fileId={file.id} fileName={file.fileName} disabled={cantDownload} />
                             </div>
                         ))}
                     </CardContent>

@@ -1,4 +1,4 @@
-import type {FileResponse} from './file.types';
+import type {BatchStatus, FileResponse} from './file.types';
 
 export interface LinkInfoResponse {
   requiresPassword: boolean;
@@ -9,6 +9,7 @@ export interface LinkBatchResponse {
   ownerName: string;
   expiresAt: string;
   files: FileResponse[];
+  status: BatchStatus;
 }
 
 export interface OpenLinkRequest {

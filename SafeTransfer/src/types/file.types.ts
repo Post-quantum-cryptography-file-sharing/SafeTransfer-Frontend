@@ -1,5 +1,7 @@
 import type {CreatedLinkResponse} from './link.types';
 
+export type BatchStatus = 'Ready' | 'Encrypting' | 'Failed';
+
 export interface FileResponse {
   id: string;
   fileName: string;
@@ -22,6 +24,7 @@ export interface BatchResponse {
   expiresAt: string;
   files: FileResponse[];
   recipients: RecipientResponse[];
+  status: BatchStatus;
   link?: CreatedLinkResponse | null;
 }
 
@@ -32,6 +35,7 @@ export interface SharedBatchResponse {
   ownerEmail: string;
   expiresAt: string;
   files: FileResponse[];
+  status: BatchStatus;
 }
 
 export interface UploadFilesRequest {
