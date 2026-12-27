@@ -1,5 +1,5 @@
 import {useEffect, useState} from "react";
-import {Download} from "lucide-react";
+import {Download, ExternalLink} from "lucide-react";
 import {Button} from "@/components/ui/button.tsx";
 import {Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription} from "@/components/ui/dialog.tsx";
 import {Spinner} from "@/components/ui/spinner.tsx";
@@ -21,6 +21,7 @@ export function FilePreviewDialog({file, load, onClose}: FilePreviewDialogProps)
     const [text, setText] = useState<string | null>(null);
     const [failed, setFailed] = useState(false);
     const kind = file ? getPreviewKind(file.fileName) : null;
+    const canEmbedPdf = navigator.pdfViewerEnabled !== false;
 
     useEffect(() => {
         if (!file) return;
@@ -51,10 +52,10 @@ export function FilePreviewDialog({file, load, onClose}: FilePreviewDialogProps)
 
     return (
         <Dialog open={file !== null} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-4xl gap-3">
+            <DialogContent className="grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] h-[calc(100dvh-2rem)] gap-3 sm:h-auto sm:max-w-4xl">
                 {file && (
                     <>
-                        <DialogHeader>
+                        <DialogHeader className="min-w-0">
                             <DialogTitle className="flex items-center gap-2 pr-8">
                                 {getFileIcon(file.fileName, "size-4 shrink-0")}
                                 <span className="truncate">{file.fileName}</span>
@@ -62,7 +63,7 @@ export function FilePreviewDialog({file, load, onClose}: FilePreviewDialogProps)
                             <DialogDescription>{formatBytes(file.sizeBytes)} · Preview</DialogDescription>
                         </DialogHeader>
 
-                        <div className="h-[65vh] rounded-lg border bg-muted overflow-hidden flex items-center justify-center">
+                        <div className="min-h-0 sm:h-[65vh] rounded-lg border bg-muted overflow-hidden flex items-center justify-center">
                             {failed && (
                                 <span className="text-destructive">Couldn't load a preview of this file.</span>
                             )}
@@ -75,19 +76,29 @@ export function FilePreviewDialog({file, load, onClose}: FilePreviewDialogProps)
                             {url && kind === 'image' && (
                                 <img src={url} alt={file.fileName} className="max-h-full max-w-full object-contain"/>
                             )}
-                            {url && kind === 'pdf' && (
+                            {url && kind === 'pdf' && canEmbedPdf && (
                                 <iframe src={url} title={file.fileName} className="size-full bg-white"/>
+                            )}
+                            {url && kind === 'pdf' && !canEmbedPdf && (
+                                <div className="flex flex-col items-center gap-3 p-6 text-center text-muted-foreground">
+                                    {getFileIcon(file.fileName, "size-8")}
+                                    <span>This browser can't show PDFs inside the page.</span>
+                                    <Button variant="outline" onClick={() => window.open(url, "_blank")}>
+                                        <ExternalLink/>
+                                        Open PDF
+                                    </Button>
+                                </div>
                             )}
                             {url && kind === 'video' && <video src={url} controls className="max-h-full max-w-full"/>}
                             {url && kind === 'audio' && <audio src={url} controls/>}
                             {text !== null && (
-                                <pre className="size-full overflow-auto bg-card p-4 text-sm font-mono whitespace-pre-wrap">{text}</pre>
+                                <pre className="size-full overflow-auto bg-card p-4 text-sm font-mono whitespace-pre-wrap break-words">{text}</pre>
                             )}
                         </div>
 
-                        <DialogFooter>
-                            <Button variant="outline" onClick={onClose}>Close</Button>
-                            <Button disabled={!blob} onClick={() => blob && saveBlob(blob, file.fileName)}>
+                        <DialogFooter className="flex-row">
+                            <Button variant="outline" className="flex-1 sm:flex-none" onClick={onClose}>Close</Button>
+                            <Button className="flex-1 sm:flex-none" disabled={!blob} onClick={() => blob && saveBlob(blob, file.fileName)}>
                                 <Download/>
                                 Download
                             </Button>
