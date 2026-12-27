@@ -126,8 +126,11 @@ export function UploadTracker({
                                 {createLink && " and one for the share link"}, each encrypted with its own public key.
                             </p>
                             {files.map((file, idx) => (
-                                <p key={`${file.name}-${idx}`} className="truncate">
-                                    {file.name}: {formatBytes(file.size)} → {formatBytes(encryptedSize(file.size, optimized))} × {readers}
+                                <p key={`${file.name}-${idx}`} className="flex min-w-0">
+                                    <span className="truncate">{file.name}</span>
+                                    <span className="shrink-0">
+                                        : {formatBytes(file.size)} → {formatBytes(encryptedSize(file.size, optimized))} × {readers}
+                                    </span>
                                 </p>
                             ))}
                             <p>Stored in total: {formatBytes(storedBytes)}</p>
