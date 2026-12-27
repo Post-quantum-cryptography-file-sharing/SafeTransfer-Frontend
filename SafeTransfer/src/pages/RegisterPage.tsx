@@ -81,6 +81,7 @@ export function RegisterPage() {
                             <Input
                                 id="displayName"
                                 type="text"
+                                autoComplete="name"
                                 className="py-5"
                                 placeholder="Your name"
                                 {...register('displayName')}
@@ -94,6 +95,7 @@ export function RegisterPage() {
                             <Input
                                 id="email"
                                 type="email"
+                                autoComplete="username"
                                 className="py-5"
                                 placeholder="you@example.com"
                                 {...register('email')}
@@ -108,6 +110,7 @@ export function RegisterPage() {
                                 className="py-5"
                                 id="password"
                                 type="password"
+                                autoComplete="new-password"
                                 placeholder="••••••••"
                                 {...register('password')}
                             />
@@ -121,6 +124,7 @@ export function RegisterPage() {
                                 className="py-5"
                                 id="confirmPassword"
                                 type="password"
+                                autoComplete="new-password"
                                 placeholder="••••••••"
                                 {...register('confirmPassword')}
                             />
