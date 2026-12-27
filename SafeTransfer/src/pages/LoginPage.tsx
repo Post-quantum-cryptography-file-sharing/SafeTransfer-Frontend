@@ -42,6 +42,7 @@ export function LoginPage() {
                             <Input
                                 id="email"
                                 type="email"
+                                autoComplete="username"
                                 className="py-5"
                                 placeholder="you@example.com"
                                 {...register('email')}
@@ -53,6 +54,7 @@ export function LoginPage() {
                                 className="py-5"
                                 id="password"
                                 type="password"
+                                autoComplete="current-password"
                                 placeholder="••••••••"
                                 {...register('password')}
                             />

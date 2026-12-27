@@ -42,6 +42,7 @@ export function LinkPasswordForm({isPending, isWrong, onSubmit}: LinkPasswordFor
                     <Input
                         id="link-password"
                         type="password"
+                        autoComplete="off"
                         className="py-5"
                         placeholder="••••••••"
                         autoFocus
