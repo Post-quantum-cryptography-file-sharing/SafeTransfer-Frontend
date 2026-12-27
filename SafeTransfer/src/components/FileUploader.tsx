@@ -1,4 +1,4 @@
-import {useCallback, useState} from "react";
+import {useCallback, useEffect, useState} from "react";
 import {useDropzone} from "react-dropzone";
 import {useQueryClient} from "@tanstack/react-query";
 import {Link2, UploadCloud, Users, X} from "lucide-react";
@@ -16,6 +16,7 @@ import {Input} from "@/components/ui/input.tsx";
 import {Tabs, TabsList, TabsTrigger} from "@/components/ui/tabs.tsx";
 import {Button} from "@/components/ui/button.tsx";
 import {fileApi} from "@/api/file.api.ts";
+import {batchApi} from "@/api/batch.api.ts";
 import {queryKeys} from "@/hooks/queryKeys.ts";
 import {getExpirationDate, formatExpirationDate, getExpirationISO} from "@/lib/expiration.ts";
 import {RecipientSelector, type Recipient} from "@/components/RecipientSelector.tsx";
@@ -31,11 +32,13 @@ interface FileUploaderProps {
 }
 
 // "error" is a problem with the form (shown inline); "failed" is a failed upload (shown in the tracker).
-type UploadState = "idle" | "uploading" | "success" | "error" | "failed";
+type UploadState = "idle" | "uploading" | "encrypting" | "success" | "error" | "failed";
 type ShareTab = "people" | "link";
 
 // Matches MaxUploadBytes on the API's upload endpoint (whole request, all files together).
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+const ENCRYPTION_POLL_MS = 3000;
 
 export function FileUploader({onSuccess}: FileUploaderProps) {
     const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
@@ -52,7 +55,39 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
     const [encryptStartedAt, setEncryptStartedAt] = useState<number | null>(null);
     const [encryptFinishedAt, setEncryptFinishedAt] = useState<number | null>(null);
     const [errorMessage, setErrorMessage] = useState("Upload failed. Please try again.");
+    const [batchId, setBatchId] = useState<string | null>(null);
     const queryClient = useQueryClient();
+
+    useEffect(() => {
+        if (uploadState !== "encrypting" || !batchId) return;
+        let cancelled = false;
+        let timer: ReturnType<typeof setTimeout>;
+
+        const check = async () => {
+            const batch = await batchApi.getBatch(batchId).catch(() => null);
+            if (cancelled) return;
+            if (batch?.status === "Ready") {
+                setEncryptFinishedAt(Date.now());
+                setUploadState("success");
+                await queryClient.invalidateQueries({queryKey: queryKeys.myBatches});
+                return;
+            }
+            if (batch?.status === "Failed") {
+                setErrorMessage("The server couldn't encrypt these files. Please upload them again.");
+                setEncryptFinishedAt(Date.now());
+                setUploadState("failed");
+                await queryClient.invalidateQueries({queryKey: queryKeys.myBatches});
+                return;
+            }
+            if (!cancelled) timer = setTimeout(check, ENCRYPTION_POLL_MS);
+        };
+
+        timer = setTimeout(check, ENCRYPTION_POLL_MS);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [uploadState, batchId, queryClient]);
 
     const resetTracker = () => {
         setUploadProgress(0);
@@ -70,6 +105,7 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
         setCreatedLink(null);
         setOptimized(true);
         setUploadState("idle");
+        setBatchId(null);
         resetTracker();
         onSuccess?.();
     };
@@ -138,22 +174,22 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                     createLink,
                     linkPassword: createLink ? linkPassword : undefined,
                 },
-                onProgress: (progress) => {
-                    setUploadProgress(progress);
-                    // Once every byte is sent, the server is encrypting one copy per reader.
-                    if (progress >= 100) setEncryptStartedAt((start) => start ?? Date.now());
-                },
+                onProgress: setUploadProgress,
             });
-            setEncryptStartedAt((start) => start ?? Date.now());
-            setEncryptFinishedAt(Date.now());
+            setEncryptStartedAt(Date.now());
             setCreatedLink(batch.link ?? null);
-            setUploadState("success");
+            setBatchId(batch.id);
+            if (batch.status === "Ready") {
+                setEncryptFinishedAt(Date.now());
+                setUploadState("success");
+            } else {
+                setUploadState("encrypting");
+            }
             await queryClient.invalidateQueries({queryKey: queryKeys.myBatches});
         } catch (error) {
             setErrorMessage(isAxiosError(error) && error.response?.status === 413
                 ? "Files are too large. The limit is 25 MB in total."
                 : "Upload failed. Please try again.");
-            setEncryptFinishedAt(Date.now());
             setUploadState("failed");
         }
     };
@@ -164,11 +200,11 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
     const totalBytes = selectedFiles.reduce((sum, f) => sum + f.size, 0);
     const isOverLimit = totalBytes > MAX_UPLOAD_BYTES;
 
-    if (uploadState === "uploading" || uploadState === "success" || uploadState === "failed") {
+    if (uploadState === "uploading" || uploadState === "encrypting" || uploadState === "success" || uploadState === "failed") {
         const phase: UploadPhase =
             uploadState === "success" ? "done"
                 : uploadState === "failed" ? "failed"
-                    : encryptStartedAt === null ? "sending" : "encrypting";
+                    : uploadState === "encrypting" ? "encrypting" : "sending";
         return (
             <UploadTracker
                 phase={phase}
@@ -183,6 +219,7 @@ export function FileUploader({onSuccess}: FileUploaderProps) {
                 errorMessage={errorMessage}
                 onBack={() => {
                     setUploadState("idle");
+                    setBatchId(null);
                     resetTracker();
                 }}
                 onClose={finish}

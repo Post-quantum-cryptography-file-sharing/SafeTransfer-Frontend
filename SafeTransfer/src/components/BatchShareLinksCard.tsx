@@ -15,7 +15,7 @@ import {buildShareUrl} from "@/lib/shareLink.ts";
 
 const MAX_LINKS = 5;
 
-export function BatchShareLinksCard({batchId}: { batchId: string }) {
+export function BatchShareLinksCard({batchId, locked = false}: { batchId: string; locked?: boolean }) {
     const {data: links = [], isLoading} = useBatchLinks(batchId);
     const createLink = useCreateLink();
     const revokeLink = useRevokeLink();
@@ -41,7 +41,7 @@ export function BatchShareLinksCard({batchId}: { batchId: string }) {
                 <CardTitle className="font-semibold">Share link</CardTitle>
                 {!isCreating && links.length < MAX_LINKS && (
                     <CardAction className="self-center">
-                        <Button variant="outline" onClick={() => setIsCreating(true)}>
+                        <Button variant="outline" disabled={locked} onClick={() => setIsCreating(true)}>
                             <Plus/>
                             New link
                         </Button>
@@ -108,7 +108,7 @@ export function BatchShareLinksCard({batchId}: { batchId: string }) {
                                 <Button
                                     variant="ghost"
                                     className="text-destructive hover:text-destructive"
-                                    disabled={isRevoking}
+                                    disabled={locked || isRevoking}
                                     onClick={() => revokeLink.mutate({batchId, linkId: link.id})}
                                 >
                                     {isRevoking ? <Spinner/> : <Trash2/>}

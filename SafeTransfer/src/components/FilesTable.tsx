@@ -28,6 +28,7 @@ import {StyledAvatar} from "@/components/StyledAvatar.tsx";
 import {useUploadDialog} from "@/contexts/UploadDialogContext";
 import {ExpiresAtBadge} from "@/components/ExpiresAtBadge.tsx";
 import {formatDate} from "@/lib/formatDate.ts";
+import {BatchStatusBadge} from "@/components/BatchStatusBadge.tsx";
 
 function ManageButton({batchId}: { batchId: string }) {
     const navigate = useNavigate()
@@ -78,7 +79,10 @@ const columns: LegacyColumnDef<BatchResponse>[] = [
                         <Folder className="size-4 text-primary"/>
                     </div>
                     <div className="flex flex-col">
-                        <p className="font-medium">{row.getValue("title")}</p>
+                        <div className="flex items-center gap-2">
+                            <p className="font-medium">{row.getValue("title")}</p>
+                            <BatchStatusBadge status={row.original.status}/>
+                        </div>
                         <p className="text-xs text-muted-foreground">
                             {files.length} {files.length === 1 ? "file" : "files"} · {formatBytes(totalSize)}
                         </p>

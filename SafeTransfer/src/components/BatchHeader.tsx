@@ -2,6 +2,7 @@ import {formatDate} from "@/lib/formatDate.ts";
 import {formatBytes} from "@/lib/formatBytes.ts";
 import {ExpiresAtBadge} from "@/components/ExpiresAtBadge.tsx";
 import {Skeleton} from "@/components/ui/skeleton.tsx";
+import {BatchStatusBadge} from "@/components/BatchStatusBadge.tsx";
 import type {BatchResponse} from "@/types/file.types.ts";
 
 interface BatchHeaderProps {
@@ -23,7 +24,20 @@ export function BatchHeader({batch}: BatchHeaderProps) {
                     {fileCount} {fileCount === 1 ? "file" : "files"} · {formatBytes(totalBytes)}
                 </div>
                 <ExpiresAtBadge expiresAtString={batch.expiresAt}/>
+                <BatchStatusBadge status={batch.status}/>
             </div>
+            {batch.status === "Encrypting" && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                    Your files are being encrypted in the background. You can leave this page; downloads and sharing
+                    turn on as soon as it's done.
+                </p>
+            )}
+            {batch.status === "Failed" && (
+                <p className="mt-2 text-sm text-destructive">
+                    These files couldn't be encrypted, so they weren't kept. Please upload them again. This batch is
+                    removed automatically after a day.
+                </p>
+            )}
         </div>
     )
 }

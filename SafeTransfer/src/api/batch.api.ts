@@ -38,4 +38,8 @@ export const batchApi = {
     );
     return response.data;
   },
+
+  deleteBatch: async (batchId: string): Promise<void> => {
+    await apiClient.delete(`/api/batch/${batchId}`);
+  },
 };
